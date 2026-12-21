@@ -30,6 +30,7 @@ import {
   SENSOR_TYPE_OPTIONS, SENSOR_METHOD_LABEL, MINERAL_OPTIONS, type ScanSession,
 } from '@/lib/api/scans'
 import { fetchSites, type Site } from '@/lib/api/sites'
+import { AddSiteModal } from '@/components/sites/add-site-modal'
 import { useAuth } from '@/lib/auth-context'
 import { can } from '@/lib/rbac'
 import { ApiError } from '@/lib/api'
@@ -83,6 +84,8 @@ export function ScansView() {
   const [loading, setLoading] = useState(true)
   const [openId, setOpenId] = useState<string | null>(null)
   const [showNewScan, setShowNewScan] = useState(false)
+  const [addingSite, setAddingSite] = useState(false)
+  const [newSiteId, setNewSiteId] = useState<string | null>(null)
 
   async function loadScans() {
     try {
@@ -101,6 +104,9 @@ export function ScansView() {
   const siteName = (siteId: string) => sites.find((s) => s.id === siteId)?.name ?? siteId
   const openSession = openId ? sessions.find((s) => s.id === openId) ?? null : null
   const canCreate = user ? can(user.role, 'scans.classify') : false
+  const canAddSite = user ? can(user.role, 'sites.create') : false
+  // scans can only be recorded on the organisation's own sites, not on shared demo sites
+  const ownSites = sites.filter((s) => s.isOwn)
 
   return (
     <div className="space-y-3">
@@ -167,9 +173,23 @@ export function ScansView() {
       )}
       {showNewScan && (
         <NewScanModal
-          sites={sites}
-          onClose={() => setShowNewScan(false)}
-          onCreated={() => { setShowNewScan(false); loadScans() }}
+          sites={ownSites}
+          initialSiteId={newSiteId}
+          onAddSite={canAddSite ? () => { setShowNewScan(false); setAddingSite(true) } : undefined}
+          onClose={() => { setShowNewScan(false); setNewSiteId(null) }}
+          onCreated={() => { setShowNewScan(false); setNewSiteId(null); loadScans() }}
+        />
+      )}
+
+      {addingSite && (
+        <AddSiteModal
+          onClose={() => { setAddingSite(false); setShowNewScan(true) }}
+          onCreated={(site) => {
+            setSites((prev) => [site, ...prev])
+            setNewSiteId(site.id)
+            setAddingSite(false)
+            setShowNewScan(true)
+          }}
         />
       )}
     </div>
@@ -342,14 +362,18 @@ const EMPTY_ZONE: ZoneDraft = { mineral: MINERAL_OPTIONS[0], confidence: '', gra
 
 function NewScanModal({
   sites,
+  initialSiteId,
+  onAddSite,
   onClose,
   onCreated,
 }: {
   sites: Site[]
+  initialSiteId?: string | null
+  onAddSite?: () => void
   onClose: () => void
   onCreated: () => void
 }) {
-  const [siteId, setSiteId] = useState(sites[0]?.id ?? '')
+  const [siteId, setSiteId] = useState(initialSiteId ?? sites[0]?.id ?? '')
   const [sensorType, setSensorType] = useState(SENSOR_TYPE_OPTIONS[0])
   const [zones, setZones] = useState<ZoneDraft[]>([{ ...EMPTY_ZONE }])
   const [submitting, setSubmitting] = useState(false)
@@ -372,7 +396,12 @@ function NewScanModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!siteId) { setError('Select a site.'); return }
+    if (!siteId) {
+      setError(sites.length === 0
+        ? 'Scans are recorded on your organisation\'s own sites; the demo sites are for exploring only. Add a site first.'
+        : 'Select a site.')
+      return
+    }
     const validZones = zones.filter((z) => z.mineral && z.confidence !== '')
     if (validZones.length === 0) { setError('Enter at least one zone with a mineral and confidence.'); return }
 
@@ -426,13 +455,22 @@ function NewScanModal({
             <div className="grid grid-cols-2 gap-3">
               <label className="block space-y-1 text-xs">
                 <span className="text-muted-foreground">Site</span>
-                <select
-                  value={siteId}
-                  onChange={(e) => setSiteId(e.target.value)}
-                  className={cn(inputClass, 'w-full')}
-                >
-                  {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
+                {sites.length > 0 ? (
+                  <select
+                    value={siteId}
+                    onChange={(e) => setSiteId(e.target.value)}
+                    className={cn(inputClass, 'w-full')}
+                  >
+                    {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </select>
+                ) : (
+                  <p className="pt-1.5 text-muted-foreground">None of your own yet</p>
+                )}
+                {onAddSite && (
+                  <button type="button" onClick={onAddSite} className="flex items-center gap-1 text-primary hover:underline">
+                    <Plus className="size-3" /> Add a site
+                  </button>
+                )}
               </label>
               <label className="block space-y-1 text-xs">
                 <span className="text-muted-foreground">Method</span>
