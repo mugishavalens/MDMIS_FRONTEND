@@ -5,7 +5,7 @@ import { useState, useCallback, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   Loader2, MapPin, Layers, Mountain, Scan, Search, X, Globe,
-  ArrowLeft, EyeOff, RotateCcw, ChevronDown,
+  ArrowLeft, EyeOff, RotateCcw, ChevronDown, Plus,
 } from 'lucide-react'
 import { RISK_META, type DetectionSite } from '@/lib/mdmis-data'
 import { fetchSites, type Site } from '@/lib/api/sites'
@@ -14,6 +14,9 @@ import { StatusPill } from '@/components/shell/status-pill'
 import { Button } from '@/components/ui/button'
 import { Map3DErrorBoundary } from '@/components/map/map-3d-boundary'
 import { SiteDetails } from '@/components/map/site-details'
+import { AddSiteModal } from '@/components/sites/add-site-modal'
+import { useAuth } from '@/lib/auth-context'
+import { can } from '@/lib/rbac'
 import { cn } from '@/lib/utils'
 
 const CesiumGlobe = dynamic(() => import('@/components/map/cesium-globe'), {
@@ -47,6 +50,9 @@ const RISK_HEX: Record<DetectionSite['riskLevel'], string> = {
 
 export function CesiumExplorer() {
   const router = useRouter()
+  const { user } = useAuth()
+  const canAddSite = user ? can(user.role, 'sites.create') : false
+  const [addingSite, setAddingSite] = useState(false)
   const [sites, setSites] = useState<Site[]>([])
   const [sitesLoading, setSitesLoading] = useState(true)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -280,8 +286,19 @@ export function CesiumExplorer() {
             <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
               {q ? 'Search results' : 'All sites'}
             </p>
-            <span className="rounded-full bg-secondary/60 px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
-              {listSites.length}/{sites.length}
+            <span className="flex items-center gap-2">
+              <span className="rounded-full bg-secondary/60 px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+                {listSites.length}/{sites.length}
+              </span>
+              {canAddSite && (
+                <button
+                  type="button"
+                  onClick={() => setAddingSite(true)}
+                  className="flex items-center gap-1 rounded-md bg-primary px-2 py-1 text-[11px] font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                >
+                  <Plus className="size-3" /> Add site
+                </button>
+              )}
             </span>
           </div>
           <div className="relative">
@@ -318,6 +335,17 @@ export function CesiumExplorer() {
               <Globe className="size-8 animate-pulse opacity-30" />
               <p className="text-sm">Loading sites…</p>
             </div>
+          ) : sites.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 px-4 py-10 text-center text-muted-foreground">
+              <Globe className="size-8 opacity-30" />
+              <p className="text-sm text-foreground">No sites yet</p>
+              <p className="text-xs">Add the mines and areas your team works on to record scans and see them here.</p>
+              {canAddSite && (
+                <button type="button" onClick={() => setAddingSite(true)} className="text-xs text-primary underline">
+                  Add your first site
+                </button>
+              )}
+            </div>
           ) : listSites.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-10 text-center text-muted-foreground">
               <Globe className="size-8 opacity-30" />
@@ -348,6 +376,11 @@ export function CesiumExplorer() {
                     <span className="flex items-center gap-1.5">
                       <MapPin className="size-3 shrink-0 text-muted-foreground" />
                       <span className="truncate text-sm font-medium text-foreground">{s.name}</span>
+                      {!s.isOwn && (
+                        <span className="shrink-0 rounded border border-border px-1 text-[9px] uppercase tracking-wide text-muted-foreground">
+                          Demo
+                        </span>
+                      )}
                     </span>
                     <span className="mt-0.5 block truncate text-xs text-muted-foreground">
                       {s.primaryMineral} · {s.gradePct}% · {s.district}
@@ -371,8 +404,10 @@ export function CesiumExplorer() {
                       <div className="min-w-0">
                         <p className="font-mono text-xs text-muted-foreground">{s.id} · {s.district}</p>
                         <DataSourceCredit source={s.dataSource} className="mt-0.5" />
-                        {s.isShared && (
-                          <p className="mt-0.5 text-[11px] text-muted-foreground">Demo site · shared with every organisation</p>
+                        {s.isShared && !s.isOwn && (
+                          <p className="mt-0.5 text-[11px] text-muted-foreground">
+                            Demo site, shared with every organisation to explore. To record scans, add your own site.
+                          </p>
                         )}
                       </div>
                       <StatusPill tone={riskTone(s.riskLevel)}>{RISK_META[s.riskLevel].label}</StatusPill>
@@ -389,6 +424,18 @@ export function CesiumExplorer() {
           })}
         </div>
       </div>
+
+      {addingSite && (
+        <AddSiteModal
+          onClose={() => setAddingSite(false)}
+          onCreated={(site) => {
+            setAddingSite(false)
+            setQuery('')
+            setSites((prev) => [site, ...prev])
+            handleSelect(site)
+          }}
+        />
+      )}
     </div>
   )
 }
