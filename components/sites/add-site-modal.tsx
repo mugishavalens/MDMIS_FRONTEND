@@ -99,7 +99,7 @@ export function AddSiteModal({ onClose, onCreated }: { onClose: () => void; onCr
             <X className="size-4" />
           </button>
           <CardTitle id="add-site-title" className="text-sm">Add a site</CardTitle>
-          <CardDescription>
+          <CardDescription className="pr-8">
             A mine, concession or area your team works on. Once it is added you can record scans,
             batches, incidents and drone surveys there.
           </CardDescription>
