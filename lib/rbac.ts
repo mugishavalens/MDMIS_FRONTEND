@@ -23,11 +23,11 @@ export interface RoleUser {
 // Permissions per role.
 export const PERMISSIONS: Record<Role, string[]> = {
   geologist: [
-    'dashboard.view', 'map.view', 'map.annotate', 'scans.view', 'scans.classify', 'traceability.view',
+    'dashboard.view', 'sites.create', 'map.view', 'map.annotate', 'scans.view', 'scans.classify', 'traceability.view',
     'safety.view', 'sensors.view', 'sensors.upload',
   ],
   mine_manager: [
-    'dashboard.view', 'map.view', 'map.annotate', 'scans.view', 'scans.classify',
+    'dashboard.view', 'sites.create', 'map.view', 'map.annotate', 'scans.view', 'scans.classify',
     'traceability.view', 'traceability.edit', 'transport.view', 'transport.edit', 'compliance.view',
     'safety.view', 'safety.acknowledge', 'sensors.view', 'sensors.upload', 'sensors.manage',
   ],
@@ -36,13 +36,13 @@ export const PERMISSIONS: Record<Role, string[]> = {
     'traceability.view', 'transport.view', 'scans.view', 'safety.view', 'sensors.view',
   ],
   org_admin: [
-    'dashboard.view', 'dashboard.admin', 'map.view', 'map.annotate', 'scans.view', 'scans.classify',
+    'dashboard.view', 'sites.create', 'dashboard.admin', 'map.view', 'map.annotate', 'scans.view', 'scans.classify',
     'traceability.view', 'traceability.edit', 'transport.view', 'transport.edit', 'compliance.view', 'compliance.submit',
     'users.manage', 'users.invite', 'audit.view', 'safety.view', 'safety.acknowledge',
     'sensors.view', 'sensors.upload', 'sensors.manage',
   ],
   system_admin: [
-    'dashboard.view', 'dashboard.admin', 'map.view', 'map.edit', 'scans.view', 'scans.classify', 'scans.delete',
+    'dashboard.view', 'sites.create', 'dashboard.admin', 'map.view', 'map.edit', 'scans.view', 'scans.classify', 'scans.delete',
     'traceability.view', 'traceability.edit', 'transport.view', 'transport.edit', 'compliance.view',
     'compliance.submit', 'compliance.approve', 'users.manage', 'users.invite', 'audit.view', 'system.configure',
     'safety.view', 'safety.acknowledge', 'sensors.view', 'sensors.upload', 'sensors.manage',
